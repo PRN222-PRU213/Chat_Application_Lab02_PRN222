@@ -1,0 +1,52 @@
+## Visual Studio ##
+.vs/
+.vscode/
+bin/
+obj/
+[Oo]bj/
+[Bb]in/
+
+## User-specific files ##
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+## Build results ##
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleasePublic/
+x64/
+x86/
+build/
+bld/
+[Bb]in/
+[Oo]bj/
+
+## .NET Core ##
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+## ASP.NET Core ##
+**/appsettings.Development.json
+**/appsettings.local.json
+
+## Generated files ##
+[Ww]ww[Rr]oot/lib/
+[Ww]ww[Rr]oot/dist/
+
+## Other ##
+thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.log
+*.tmp
+*.bak
+
+## Scripts ##
+*.bat
+*.sh
+*.ps1

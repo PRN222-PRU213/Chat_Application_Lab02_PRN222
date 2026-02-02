@@ -1,0 +1,677 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "SignalR Chat App";
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .login-container {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+        }
+
+        .login-container h1 {
+            color: #667eea;
+            margin-bottom: 30px;
+            font-size: 28px;
+        }
+
+        .login-container input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 20px;
+            transition: border-color 0.3s;
+        }
+
+        .login-container input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .login-container button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .login-container button:hover {
+            transform: translateY(-2px);
+        }
+
+        .chat-container {
+            display: none;
+            width: 100%;
+            max-width: 1200px;
+            height: 90vh;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-header h2 {
+            font-size: 24px;
+        }
+
+        .online-users {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .online-indicator {
+            width: 10px;
+            height: 10px;
+            background: #4caf50;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @@keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .chat-body {
+            display: flex;
+            height: calc(90vh - 80px - 100px);
+        }
+
+        .sidebar {
+            width: 250px;
+            background: #f5f5f5;
+            border-right: 1px solid #e0e0e0;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .sidebar h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .user-item {
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .messages-container {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            background: #fafafa;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+
+        @@keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Messages from other users - left side */
+        .message.other {
+            align-items: flex-start;
+        }
+
+        /* Messages from current user - right side */
+        .message.own {
+            align-items: flex-end;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .message.own .message-header {
+            flex-direction: row-reverse;
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .message.own .message-avatar {
+            background: linear-gradient(135deg, #4caf50 0%, #45a049 100%);
+        }
+
+        .message-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .message.own .message-info {
+            align-items: flex-end;
+        }
+
+        .message-user {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .message-time {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .message-content {
+            max-width: 60%;
+            padding: 12px 16px;
+            background: white;
+            border-radius: 18px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            word-wrap: break-word;
+            margin-left: 0;
+        }
+
+        .message.own .message-content {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 18px;
+        }
+
+        .message-content img {
+            max-width: 300px;
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 5px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: block;
+        }
+
+        .message-content img:hover {
+            transform: scale(1.02);
+        }
+
+        .message.system {
+            text-align: center;
+            align-items: center;
+        }
+
+        .message.system .message-content {
+            display: inline-block;
+            margin-left: 0;
+            background: #e3f2fd;
+            color: #1976d2;
+            font-style: italic;
+            max-width: 80%;
+        }
+
+        .typing-indicator {
+            display: none;
+            margin-left: 50px;
+            padding: 10px;
+            color: #999;
+            font-style: italic;
+        }
+
+        .chat-input {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .input-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-button {
+            width: 45px;
+            height: 45px;
+            border: none;
+            background: #f5f5f5;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            font-size: 18px;
+            color: #667eea;
+        }
+
+        .icon-button:hover {
+            background: #667eea;
+            color: white;
+            transform: rotate(15deg);
+        }
+
+        #messageInput {
+            flex: 1;
+            padding: 12px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            font-size: 15px;
+            transition: border-color 0.3s;
+        }
+
+        #messageInput:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #sendButton {
+            width: 45px;
+            height: 45px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s;
+            font-size: 18px;
+        }
+
+        #sendButton:hover {
+            transform: scale(1.1);
+        }
+
+        .file-preview {
+            display: none;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .file-preview-info {
+            flex: 1;
+        }
+
+        .file-preview-name {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .file-preview-size {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .file-preview-close {
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 5px;
+            background: #e0e0e0;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: width 0.3s;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 20px;
+            right: 40px;
+            color: white;
+            font-size: 40px;
+            cursor: pointer;
+        }
+
+        .file-download {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 15px;
+            background: #4caf50;
+            color: white;
+            border-radius: 8px;
+            text-decoration: none;
+            margin-top: 10px;
+            transition: background 0.3s;
+        }
+        .file-download:hover {
+            background: #45a049;
+        }
+
+        .message-progress {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            margin-top: 8px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .message-progress-fill {
+            height: 100%;
+            background: #fff;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .own .message-progress-fill {
+            background: #fff;
+        }
+
+        .other .message-progress-fill {
+            background: #4caf50;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .emoji-picker {
+            position: absolute;
+            bottom: 120px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            padding: 10px;
+            display: none;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 5px;
+            max-width: 320px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+
+        /* Adjust emoji picker position on small screens */
+        @@media (max-width: 768px) {
+            .emoji-picker {
+                right: 10px;
+                left: 10px;
+                max-width: none;
+                grid-template-columns: repeat(6, 1fr);
+            }
+        }
+
+        .emoji-picker span {
+            font-size: 24px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 5px;
+            transition: background 0.2s;
+        }
+
+        .emoji-picker span:hover {
+            background: #f5f5f5;
+        }
+    </style>
+</head>
+<body>
+    <div class="login-container" id="loginContainer">
+        <h1><i class="fas fa-comments"></i> SignalR Chat</h1>
+        <input type="text" id="usernameInput" placeholder="Nhập tên của bạn..." maxlength="20">
+        <button id="joinButton"><i class="fas fa-sign-in-alt"></i> Tham gia Chat</button>
+    </div>
+
+    <div class="chat-container" id="chatContainer">
+        <div class="chat-header">
+            <h2><i class="fas fa-comments"></i> Chat Room</h2>
+            <div class="online-users">
+                <span class="online-indicator"></span>
+                <span id="onlineCount">0 người online</span>
+                <button id="leaveButton" style="background: #ff5252; color: white; border: none; padding: 5px 10px; border-radius: 5px; margin-left: 10px; cursor: pointer; font-weight: bold;">Rời khỏi</button>
+            </div>
+        </div>
+        <div class="chat-body">
+            <div class="sidebar">
+                <h3><i class="fas fa-users"></i> Người dùng</h3>
+                <div id="usersList"></div>
+            </div>
+            <div class="messages-container" id="messagesContainer">
+                <div class="typing-indicator" id="typingIndicator">
+                    <i class="fas fa-ellipsis-h"></i> Đang gõ...
+                </div>
+            </div>
+        </div>
+        <div class="chat-input">
+            <div class="file-preview" id="filePreview">
+                <div class="file-preview-info">
+                    <div class="file-preview-name" id="filePreviewName"></div>
+                    <div class="file-preview-size" id="filePreviewSize"></div>
+                    <div class="progress-bar" id="progressBar" style="display:none;">
+                        <div class="progress-fill" id="progressFill"></div>
+                    </div>
+                </div>
+                <button class="file-preview-close" id="filePreviewClose">×</button>
+            </div>
+            <div class="input-actions">
+                <label for="imageInput" class="icon-button" title="Gửi hình ảnh">
+                    <i class="fas fa-image"></i>
+                </label>
+                <input type="file" id="imageInput" accept="image/*">
+                
+                <label for="fileInput" class="icon-button" title="Gửi file">
+                    <i class="fas fa-paperclip"></i>
+                </label>
+                <input type="file" id="fileInput">
+                
+                <button class="icon-button" id="emojiButton" title="Emoji">
+                    <i class="fas fa-smile"></i>
+                </button>
+            </div>
+            <input type="text" id="messageInput" placeholder="Nhập tin nhắn...">
+            <button id="sendButton" title="Gửi">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="emoji-picker" id="emojiPicker">
+        <!-- Emotions -->
+        <span>😀</span><span>😃</span><span>😄</span><span>😁</span><span>😆</span><span>😅</span><span>🤣</span><span>😂</span>
+        <span>🙂</span><span>🙃</span><span>😉</span><span>😊</span><span>😇</span><span>🥰</span><span>😍</span><span>🤩</span>
+        <span>😘</span><span>😗</span><span>☺</span><span>😚</span><span>😙</span><span>🥲</span><span>😋</span><span>😛</span>
+        <span>😜</span><span>🤪</span><span>😝</span><span>🤑</span><span>🤗</span><span>🤭</span><span>🤫</span><span>🤔</span>
+        <span>🤐</span><span>🤨</span><span>😐</span><span>😑</span><span>😶</span><span>😏</span><span>😒</span><span>🙄</span>
+        <span>😬</span><span>🤥</span><span>😌</span><span>😔</span><span>😪</span><span>🤤</span><span>😴</span><span>😷</span>
+        <span>🤒</span><span>🤕</span><span>🤢</span><span>🤮</span><span>🤧</span><span>🥵</span><span>🥶</span><span>🥴</span>
+        <span>😵</span><span>🤯</span><span>🤠</span><span>🥳</span><span>😎</span><span>🤓</span><span>🧐</span><span>😕</span>
+        <span>😟</span><span>🙁</span><span>☹</span><span>😮</span><span>😯</span><span>😲</span><span>😳</span><span>🥺</span>
+        <span>😦</span><span>😧</span><span>😨</span><span>😰</span><span>😥</span><span>😢</span><span>😭</span><span>😱</span>
+        <span>😖</span><span>😣</span><span>😞</span><span>😓</span><span>😩</span><span>😫</span><span>🥱</span><span>😤</span>
+        <span>😡</span><span>😠</span><span>🤬</span><span>😈</span><span>👿</span><span>💀</span><span>☠</span><span>💩</span>
+        <span>🤡</span><span>👻</span><span>👽</span><span>👾</span><span>🤖</span><span>🎃</span><span>😺</span><span>😸</span>
+        <!-- Hands & Body -->
+        <span>👋</span><span>🤚</span><span>🖐</span><span>✋</span><span>🖖</span><span>👌</span><span>🤌</span><span>🤏</span>
+        <span>✌</span><span>🤞</span><span>🤟</span><span>🤘</span><span>🤙</span><span>👈</span><span>👉</span><span>👆</span>
+        <span>🖕</span><span>👇</span><span>☝</span><span>👍</span><span>👎</span><span>✊</span><span>👊</span><span>🤛</span>
+        <span>🤜</span><span>👏</span><span>🙌</span><span>👐</span><span>🤲</span><span>🤝</span><span>🙏</span><span>✍</span>
+        <span>💅</span><span>🤳</span><span>💪</span><span>🦾</span><span>🦵</span><span>🦿</span><span>🦶</span><span>👣</span>
+        <span>👂</span><span>🦻</span><span>👃</span><span>🫀</span><span>🫁</span><span>🧠</span><span>🦷</span><span>🦴</span>
+        <span>👀</span><span>👁</span><span>👅</span><span>👄</span><span>💋</span><span>🩸</span>
+        <!-- Hearts -->
+        <span>💌</span><span>💘</span><span>💝</span><span>💖</span><span>💗</span><span>💓</span><span>💞</span><span>💕</span>
+        <span>💟</span><span>❣</span><span>💔</span><span>❤</span><span>🧡</span><span>💛</span><span>💚</span><span>💙</span>
+        <span>💜</span><span>🤎</span><span>🖤</span><span>🤍</span><span>💯</span><span>💢</span><span>💥</span><span>💫</span>
+        <span>💦</span><span>💨</span><span>🕳</span><span>💣</span><span>💬</span><span>👁️‍🗨️</span><span>🗨</span><span>🗯</span>
+        <span>💭</span><span>💤</span>
+        <!-- Nature & Animals -->
+        <span>🐶</span><span>🐱</span><span>🐭</span><span>🐹</span><span>🐰</span><span>🦊</span><span>🐻</span><span>🐼</span>
+        <span>🐻‍❄️</span><span>🐨</span><span>🐯</span><span>🦁</span><span>🐮</span><span>🐷</span><span>🐽</span><span>🐸</span>
+        <span>🐵</span><span>🙈</span><span>🙉</span><span>🙊</span><span>🐒</span><span>🐔</span><span>🐧</span><span>🐦</span>
+        <span>🐤</span><span>🐣</span><span>🐥</span><span>🦆</span><span>🦅</span><span>🦉</span><span>🦇</span><span>🐺</span>
+        <span>🐗</span><span>🐴</span><span>🦄</span><span>🐝</span><span>🪱</span><span>🐛</span><span>🦋</span><span>🐌</span>
+        <span>🐞</span><span>🐜</span><span>🪰</span><span>🪲</span><span>🪳</span><span>🦟</span><span>🦗</span><span>🕷</span>
+        <span>🕸</span><span>🦂</span><span>🐢</span><span>🐍</span><span>🦎</span><span>🦖</span><span>🦕</span><span>🐙</span>
+        <span>🦑</span><span>🦐</span><span>🦞</span><span>🦀</span><span>🐡</span><span>🐠</span><span>🐟</span><span>🐬</span>
+        <span>🐳</span><span>🐋</span><span>🦈</span><span>🦭</span><span>🐊</span><span>🐅</span><span>🐆</span><span>🦓</span>
+        <span>🦍</span><span>🦧</span><span>🦣</span><span>🐘</span><span>🦛</span><span>🦏</span><span>🐪</span><span>🐫</span>
+        <span>🦒</span><span>🦘</span><span>🦬</span><span>🐃</span><span>🐂</span><span>🐄</span><span>🐎</span><span>🐖</span>
+        <span>🐏</span><span>🐑</span><span>🦙</span><span>🐐</span><span>🦌</span><span>🐕</span><span>🐩</span><span>🦮</span>
+        <span>🐕‍🦺</span><span>🐈</span><span>🐈‍⬛</span><span>🐓</span><span>🦃</span><span>🦚</span><span>🦜</span><span>🦢</span>
+        <span>🦩</span><span>🕊</span><span>🐇</span><span>🦝</span><span>🦨</span><span>🦡</span><span>🦫</span><span>🦦</span>
+        <span>🦥</span><span>🐁</span><span>🐀</span><span>🐿</span><span>🦔</span><span>💐</span><span>🌸</span><span>💮</span>
+        <span>🏵</span><span>🌹</span><span>🥀</span><span>🌺</span><span>🌻</span><span>🌼</span><span>🌷</span><span>🌱</span>
+        <span>🪴</span><span>🌲</span><span>🌳</span><span>🌴</span><span>🌵</span><span>🌾</span><span>🌿</span><span>☘</span>
+        <span>🍀</span><span>🍁</span><span>🍂</span><span>🍃</span><span>🍄</span><span>🐚</span><span>🪨</span><span>🪵</span>
+        <!-- Food -->
+        <span>🍇</span><span>🍈</span><span>🍉</span><span>🍊</span><span>🍋</span><span>🍌</span><span>🍍</span><span>🥭</span>
+        <span>🍎</span><span>🍏</span><span>🍐</span><span>🍑</span><span>🍒</span><span>🍓</span><span>🫐</span><span>🥝</span>
+        <span>🍅</span><span>🫒</span><span>🥥</span><span>🥑</span><span>🍆</span><span>🥔</span><span>🥕</span><span>🌽</span>
+        <span>🌶</span><span>🫑</span><span>🥒</span><span>🥬</span><span>🥦</span><span>🧄</span><span>🧅</span><span>🍚</span>
+        <span>🍛</span><span>🍜</span><span>🍝</span><span>🍠</span><span>🍢</span><span>🍣</span><span>🍤</span><span>🍥</span>
+        <span>🥮</span><span>🍡</span><span>🥟</span><span>🥠</span><span>🥡</span><span>🍦</span><span>🍧</span><span>🍨</span>
+        <span>🍩</span><span>🍪</span><span>🎂</span><span>🍰</span><span>🧁</span><span>🥧</span><span>🍫</span><span>🍬</span>
+        <span>🍭</span><span>🍮</span><span>🍯</span><span>🍼</span><span>🥛</span><span>☕</span><span>🫖</span><span>🍵</span>
+        <span>🍶</span><span>🍾</span><span>🍷</span><span>🍸</span><span>🍹</span><span>🍺</span><span>🍻</span><span>🥂</span>
+        <span>🥃</span><span>🥤</span><span>🧋</span><span>🧃</span><span>🧉</span><span>🧊</span><span>🥢</span><span>🍽</span>
+        <span>🍴</span><span>🥄</span><span>🔪</span><span>🏺</span>
+        <!-- Activities & Objects -->
+        <span>⚽</span><span>🏀</span><span>🏈</span><span>⚾</span><span>🥎</span><span>🎾</span><span>🏐</span><span>🏉</span>
+        <span>🥏</span><span>🎱</span><span>🪀</span><span>🏓</span><span>🏸</span><span>🏒</span><span>🏑</span><span>🥍</span>
+        <span>🏏</span><span>🪃</span><span>🥅</span><span>⛳</span><span>🪁</span><span>🏹</span><span>🎣</span><span>🤿</span>
+        <span>🥊</span><span>🥋</span><span>🎽</span><span>🛹</span><span>🛼</span><span>🛷</span><span>⛸</span><span>🥌</span>
+        <span>🎿</span><span>⛷</span><span>🏂</span><span>🪂</span><span>🏋</span><span>🤼</span><span>🤸</span><span>⛹</span>
+        <span>🤺</span><span>🤾</span><span>🏌</span><span>🏇</span><span>🧘</span><span>🏄</span><span>🏊</span><span>🤽</span>
+        <span>🚣</span><span>🧗</span><span>🚵</span><span>🚴</span><span>🏆</span><span>🥇</span><span>🥈</span><span>🥉</span>
+        <span>🏅</span><span>🎖</span><span>🏵</span><span>🎗</span><span>🎫</span><span>🎟</span><span>🎪</span><span>🤹</span>
+        <span>🎭</span><span>🩰</span><span>🎨</span><span>🎬</span><span>🎤</span><span>🎧</span><span>🎼</span><span>🎹</span>
+        <span>🥁</span><span>🎷</span><span>🎺</span><span>🎸</span><span>🪕</span><span>🎻</span><span>🎲</span><span>♟</span>
+        <span>🎯</span><span>🎳</span><span>🎮</span><span>🎰</span><span>🧩</span><span>🚗</span><span>🚕</span><span>🚙</span>
+        <span>🚌</span><span>🚎</span><span>🏎</span><span>🚓</span><span>🚑</span><span>🚒</span><span>🚐</span><span>🛻</span>
+        <span>🚚</span><span>🚛</span><span>🚜</span><span>🏍</span><span>🛵</span><span>🦽</span><span>🦼</span><span>🛺</span>
+        <span>🚲</span><span>🛴</span><span>🛹</span><span>🛼</span><span>🚨</span><span>🚔</span><span>🚍</span><span>🚘</span>
+        <span>🚖</span><span>🚡</span><span>🚠</span><span>🚟</span><span>🚃</span><span>🚋</span><span>🚞</span><span>🚝</span>
+        <span>🚄</span><span>🚅</span><span>🚈</span><span>🚂</span><span>🚆</span><span>🚇</span><span>🚊</span><span>🚉</span>
+        <span>🚁</span><span>🛩</span><span>✈</span><span>🛫</span><span>🛬</span><span>🪂</span><span>💺</span><span>🛰</span>
+        <span>🚀</span><span>🛸</span><span>🛶</span><span>⛵</span><span>🛥</span><span>🚤</span><span>⛴</span><span>🛳</span>
+        <span>🚢</span><span>⚓</span><span>🚧</span><span>⛽</span><span>🚦</span><span>🚥</span><span>🚏</span><span>🗺</span>
+        <span>🗿</span><span>🗽</span><span>🗼</span><span>🏰</span><span>🏯</span><span>🏟</span><span>🎡</span><span>🎢</span>
+        <!-- Symbols -->
+        <span>🧡</span><span>💛</span><span>💚</span><span>💙</span><span>💜</span><span>🖤</span><span>🤍</span><span>🤎</span>
+        <span>💔</span><span>❣</span><span>💕</span><span>💞</span><span>💓</span><span>💗</span><span>💖</span><span>💘</span>
+        <span>💝</span><span>💟</span><span>☮</span><span>✝</span><span>☪</span><span>🕉</span><span>☸</span><span>✡</span>
+        <span>🔯</span><span>🕎</span><span>☯</span><span>☦</span><span>🛐</span><span>⛎</span><span>♈</span><span>♉</span>
+    </div>
+
+    <div class="modal" id="imageModal">
+        <span class="modal-close" id="modalClose">&times;</span>
+        <img class="modal-content" id="modalImage">
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.0/signalr.min.js"></script>
+    <script src="~/js/chat.js?v=7"></script>
+</body>
+</html>

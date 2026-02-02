@@ -1,0 +1,28 @@
+# Handle line endings automatically for text files
+* text=auto
+
+# Code files
+*.cs text diff=csharp
+*.cshtml text
+*.js text
+*.css text
+*.html text
+*.json text
+*.xml text
+*.config text
+*.csproj text merge=union
+*.sln text merge=union
+
+# Image files - treat as binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text
+
+# Font files
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
