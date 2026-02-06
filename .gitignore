@@ -50,3 +50,5 @@ $RECYCLE.BIN/
 *.bat
 *.sh
 *.ps1
+wwwroot/uploads/*.zip
+wwwroot/uploads/
