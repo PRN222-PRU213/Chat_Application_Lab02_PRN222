@@ -16,15 +16,14 @@ namespace ChatApp.Hubs
             await Clients.All.SendAsync("ReceiveImage", user, imageData, fileName, DateTime.Now.ToString("HH:mm"));
         }
 
-        public async Task SendFile(string user, string fileName, long fileSize, string fileId)
+        // fileId is now the URL or path relative to wwwroot
+        // fileId is now the URL or path relative to wwwroot
+        public async Task BroadcastFile(string user, string fileName, string fileUrl)
         {
-            await Clients.All.SendAsync("ReceiveFileNotification", user, fileName, fileSize, fileId, DateTime.Now.ToString("HH:mm"));
+            await Clients.All.SendAsync("ReceiveFileNotification", user, fileName, fileUrl, DateTime.Now.ToString("HH:mm"));
         }
 
-        public async Task SendFileChunk(string user, string fileName, string chunkData, int chunkIndex, int totalChunks, string fileId)
-        {
-            await Clients.All.SendAsync("ReceiveFileChunk", user, fileName, chunkData, chunkIndex, totalChunks, fileId);
-        }
+        
 
         public async Task UserTyping(string user)
         {

@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorPages();
+builder.Services.AddControllers(); // Add Controller services
 builder.Services.AddSignalR(options =>
 {
     options.MaximumReceiveMessageSize = 1024 * 1024 * 1024; // 1GB for large files
@@ -42,6 +43,7 @@ app.UseRouting();
 app.UseAuthorization();
 
 app.MapRazorPages();
+app.MapControllers(); // Enable API Controllers
 app.MapHub<ChatHub>("/chatHub");
 
 // In ra địa chỉ IP để các máy khác có thể kết nối

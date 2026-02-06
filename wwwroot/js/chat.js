@@ -49,68 +49,14 @@ function initConnection() {
     });
 
     // Receive file notifications
-    connection.on("ReceiveFileNotification", (user, fileName, fileSize, fileId, time) => {
-        // Only show "Đang gửi file" to OTHER users. 
-        // The sender will see progress in the preview area.
-        if (user !== currentUser) {
-            fileNotificationMessages[fileId] = addMessage(user, `Đang gửi file: ${fileName} (${formatFileSize(fileSize)})`, time, 'file-start');
-        }
+    // Receive file notifications (Now used for completed uploads)
+    connection.on("ReceiveFileNotification", (user, fileName, fileUrl, time) => {
+        const isImage = /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(fileName);
+        const messageType = isImage ? 'image' : 'file';
+        addMessage(user, fileUrl, time, messageType, fileName);
     });
 
-    // Receive file chunks
-    let fileChunks = {};
-    let fileNotificationMessages = {}; // Track notification messages (DOM elements)
 
-    connection.on("ReceiveFileChunk", (user, fileName, chunkData, chunkIndex, totalChunks, fileId) => {
-        if (!fileChunks[fileId]) {
-            fileChunks[fileId] = {
-                chunks: [],
-                totalChunks: totalChunks,
-                user: user,
-                fileName: fileName // Store filename here
-            };
-        }
-
-        // chunkData is likely a Base64 string due to JSON serialization
-        // Convert explicitly back to Uint8Array
-        const uint8Array = typeof chunkData === 'string' ? base64ToUint8Array(chunkData) : chunkData;
-        fileChunks[fileId].chunks[chunkIndex] = uint8Array;
-
-        // Update progress bar in the UI
-        // Use fileId to find the notification element
-        const notificationElem = fileNotificationMessages[fileId];
-        if (notificationElem) {
-            const progressContainer = notificationElem.querySelector('.message-progress');
-            const progressFill = notificationElem.querySelector('.message-progress-fill');
-            if (progressContainer && progressFill) {
-                progressContainer.style.display = 'block';
-                const percent = Math.round(((chunkIndex + 1) / totalChunks) * 100);
-                progressFill.style.width = percent + '%';
-            }
-        }
-
-        // Check if all chunks received
-        if (fileChunks[fileId].chunks.filter(c => c).length === totalChunks) {
-            // Remove the "Đang gửi file" notification if it exists
-            if (fileNotificationMessages[fileId]) {
-                fileNotificationMessages[fileId].remove();
-                delete fileNotificationMessages[fileId];
-            }
-
-            // Combine chunks into a single Blob
-            // fileChunks[fileId].chunks is an array of byte arrays
-            const blob = new Blob(fileChunks[fileId].chunks);
-            const blobUrl = URL.createObjectURL(blob);
-
-            // Check if file is an image based on extension
-            const isImage = /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(fileName);
-            const messageType = isImage ? 'image' : 'file';
-
-            addMessage(user, blobUrl, new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }), messageType, fileName);
-
-            delete fileChunks[fileId];
-        }
-    });
 
     // User joined
     connection.on("UserJoined", (username, users) => {
@@ -187,13 +133,7 @@ function addMessage(user, content, time, type = 'text', fileName = '') {
                 <i class="fas fa-download"></i> Tải xuống
             </a>
         `;
-    } else if (type === 'file-start') {
-        contentHtml = `
-            <div><i class="fas fa-spinner fa-spin"></i> ${content}</div>
-            <div class="message-progress">
-                <div class="message-progress-fill"></div>
-            </div>
-        `;
+
     }
 
     messageDiv.innerHTML = `
@@ -300,115 +240,76 @@ filePreviewClose.addEventListener('click', () => {
 });
 
 // Send file
+// Send file
 async function sendFile(file) {
     if (!file || !connection) return;
 
-    // Check if file is an image and small enough to send directly
-    const isImage = file.type.startsWith('image/');
-    if (isImage && file.size <= 10 * 1024 * 1024) {
-        // Send image directly via SendImage (no notification needed)
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            const imageData = e.target.result;
-            connection.invoke("SendImage", currentUser, imageData, file.name)
-                .catch(err => {
-                    console.error('Send image error:', err);
-                    alert("Gửi ảnh thất bại: " + err.message);
-                });
-        };
-        reader.readAsDataURL(file);
+    // Show progress bar in the PREVIEW area
+    progressBar.style.display = 'block';
+    progressFill.style.width = '0%';
 
-        // For direct images, we can clear preview immediately as it's near-instant
-        filePreview.style.display = 'none';
-        fileInput.value = '';
-        imageInput.value = '';
-        return;
-    }
+    const formData = new FormData();
+    formData.append('file', file);
 
-    // For non-images or large files, notify other users about the file
-    // Generate a unique ID for this file transfer
-    const fileId = generateUUID();
+    const xhr = new XMLHttpRequest();
 
-    try {
-        await connection.invoke("SendFile", currentUser, file.name, file.size, fileId);
+    xhr.open('POST', '/api/upload', true);
 
-        // Show progress bar in the PREVIEW area
-        progressBar.style.display = 'block';
-        progressFill.style.width = '0%';
-
-        const chunkSize = 64 * 1024; // 64KB chunks
-        const totalChunks = Math.ceil(file.size / chunkSize);
-
-        for (let i = 0; i < totalChunks; i++) {
-            const start = i * chunkSize;
-            const end = Math.min(start + chunkSize, file.size);
-            const chunk = file.slice(start, end);
-
-            const reader = new FileReader();
-            await new Promise((resolve, reject) => {
-                reader.onload = async function (e) {
-                    try {
-                        // Convert ArrayBuffer to Base64 String explicitly
-                        const base64String = arrayBufferToBase64(e.target.result);
-
-                        // Send as string
-                        await connection.invoke("SendFileChunk", currentUser, file.name, base64String, parseInt(i), parseInt(totalChunks), fileId);
-
-                        // Update progress bar in the PREVIEW area
-                        const progress = ((i + 1) / totalChunks) * 100;
-                        progressFill.style.width = progress + '%';
-
-                        resolve();
-                    } catch (err) {
-                        reject(err);
-                    }
-                };
-                reader.onerror = (err) => reject(err);
-                reader.readAsArrayBuffer(chunk);
-            });
+    xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable) {
+            const percentComplete = (e.loaded / e.total) * 100;
+            progressFill.style.width = percentComplete + '%';
         }
-    } catch (err) {
-        console.error("Send file error:", err);
-        alert("Có lỗi xảy ra khi gửi file: " + err.message);
-    } finally {
-        // Hide preview area ONLY when finished or errored
+    };
+
+    xhr.onload = async function () {
+        if (xhr.status === 200) {
+            try {
+                const response = JSON.parse(xhr.responseText);
+                const fileUrl = response.url;
+
+                // Notify others via SignalR
+                await connection.invoke("BroadcastFile", currentUser, file.name, fileUrl);
+
+                // Add to own chat - REMOVED to avoid duplicate
+                // The server will broadcast "ReceiveFileNotification" to all clients including the sender
+
+
+            } catch (err) {
+                console.error("Error parsing upload response:", err);
+                alert("Upload thành công nhưng gặp lỗi xử lý phản hồi.");
+            }
+        } else {
+            console.error("Upload error:", xhr.statusText);
+            alert("Upload thất bại: " + xhr.statusText);
+        }
+
+        // Hide preview
         filePreview.style.display = 'none';
         progressBar.style.display = 'none';
         progressFill.style.width = '0%';
         fileInput.value = '';
         imageInput.value = '';
-    }
+        selectedFile = null;
+    };
+
+    xhr.onerror = function () {
+        console.error("Upload failed");
+        alert("Upload thất bại do lỗi mạng.");
+
+        // Hide preview
+        filePreview.style.display = 'none';
+        progressBar.style.display = 'none';
+        progressFill.style.width = '0%';
+        fileInput.value = '';
+        imageInput.value = '';
+        selectedFile = null;
+    };
+
+    xhr.send(formData);
 }
 
-// Helper to generate unique GUID/UUID
-function generateUUID() {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-        var r = Math.random() * 16 | 0, v = c == 'x' ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-    });
-}
 
-// Convert ArrayBuffer to Base64
-function arrayBufferToBase64(buffer) {
-    let binary = '';
-    const bytes = new Uint8Array(buffer);
-    const len = bytes.byteLength;
-    for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
-    return window.btoa(binary);
-}
-
-// Convert Base64 to Uint8Array
-function base64ToUint8Array(base64) {
-    const binary_string = window.atob(base64);
-    const len = binary_string.length;
-    const bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++) {
-        bytes[i] = binary_string.charCodeAt(i);
-    }
-    return bytes;
-}
 
 // Format file size
 function formatFileSize(bytes) {
